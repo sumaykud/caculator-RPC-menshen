@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 
 const formatRupiah = (angka) => {
   if (isNaN(angka) || angka === null || angka === '') return 'Rp 0'
@@ -10,20 +10,36 @@ const formatRupiah = (angka) => {
   }).format(angka)
 }
 
+function hitungRpc(gaji, persen, cicilan) {
+  const kapasitasMaksimal = gaji * (persen / 100)
+  const batasCicilanKpr = kapasitasMaksimal - cicilan
+  return {
+    gajiBersih: gaji,
+    persenRpc: persen,
+    cicilanBerjalan: cicilan,
+    kapasitasMaksimal,
+    batasCicilanKpr: batasCicilanKpr > 0 ? batasCicilanKpr : 0,
+    tidakCukup: batasCicilanKpr <= 0,
+  }
+}
+
 function App() {
   const [gajiBersih, setGajiBersih] = useState(10000000)
   const [persenRpc, setPersenRpc] = useState(50)
   const [cicilanBerjalan, setCicilanBerjalan] = useState(1000000)
+  const [hasil, setHasil] = useState(() => hitungRpc(10000000, 50, 1000000))
+  const [sudahDihitung, setSudahDihitung] = useState(false)
 
-  const hasil = useMemo(() => {
-    const kapasitasMaksimal = gajiBersih * (persenRpc / 100)
-    const batasCicilanKpr = kapasitasMaksimal - cicilanBerjalan
-    return {
-      kapasitasMaksimal,
-      batasCicilanKpr: batasCicilanKpr > 0 ? batasCicilanKpr : 0,
-      tidakCukup: batasCicilanKpr <= 0,
-    }
-  }, [gajiBersih, persenRpc, cicilanBerjalan])
+  const handleHitung = () => {
+    setHasil(hitungRpc(gajiBersih, persenRpc, cicilanBerjalan))
+    setSudahDihitung(true)
+    setTimeout(() => {
+      document.getElementById('hasil-perhitungan')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      })
+    }, 80)
+  }
 
   const handleNumberInput = (e, setter) => {
     const value = e.target.value.replace(/[^0-9]/g, '')
@@ -58,45 +74,12 @@ function App() {
             <span className="brand-mark">◐</span>
             <span className="brand-text">KPR<span className="brand-accent">Cerdas</span></span>
           </div>
-          <nav className="nav-links">
-            <a href="#kalkulator">Kalkulator</a>
-            <a href="#tentang">Tentang RPC</a>
-            <a href="#faq">FAQ</a>
-          </nav>
         </div>
       </header>
 
       <main>
         <section className="hero">
-          <div className="container hero-inner">
-            <div className="hero-copy">
-              <span className="eyebrow">Kalkulator RPC</span>
-              <h1 className="hero-title">
-                Ketahui berapa cicilan <span className="accent">KPR maksimal</span> yang bisa kamu ambil.
-              </h1>
-              <p className="hero-sub">
-                Hitung kapasitas pembiayaanmu berdasarkan gaji bersih, persentase RPC bank, dan cicilan yang sedang berjalan — dalam hitungan detik.
-              </p>
-              <div className="hero-cta">
-                <a href="#kalkulator" className="btn btn-primary">Mulai Hitung</a>
-                <a href="#tentang" className="btn btn-ghost">Pelajari RPC →</a>
-              </div>
-              <div className="hero-stats">
-                <div>
-                  <p className="stat-num">2.3jt+</p>
-                  <p className="stat-label">Pengguna</p>
-                </div>
-                <div>
-                  <p className="stat-num">37 Bank</p>
-                  <p className="stat-label">Terdaftar</p>
-                </div>
-                <div>
-                  <p className="stat-num">Akurat</p>
-                  <p className="stat-label">Sesuai OJK</p>
-                </div>
-              </div>
-            </div>
-
+          <div className="container hero-inner-single">
             <div className="hero-card-wrap">
               <div id="kalkulator" className="card calc-card">
                 <div className="card-head">
@@ -137,13 +120,20 @@ function App() {
                     prefix="Rp"
                     hint="Total semua cicilan: motor, mobil, kartu kredit, pinjaman online."
                   />
+                  <button
+                    type="button"
+                    onClick={handleHitung}
+                    className="btn-hitung"
+                  >
+                    Hitung Kapasitas KPR →
+                  </button>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="result-section">
+        <section id="hasil-perhitungan" className="result-section">
           <div className="container">
             <div className="result-card">
               <div className="result-card-head">
@@ -156,7 +146,6 @@ function App() {
                   <p className={`result-amount ${hasil.tidakCukup ? 'danger' : ''}`}>
                     {formatRupiah(hasil.batasCicilanKpr)}
                   </p>
-                  {hasil.tidakCicilanBerjalan && null}
                   {hasil.tidakCukup ? (
                     <p className="result-msg danger">Cicilan berjalan melebihi kapasitas RPC. Kurangi cicilan atau tingkatkan pendapatanmu.</p>
                   ) : (
@@ -172,7 +161,7 @@ function App() {
                       <div className="step-body">
                         <p className="step-title">Hitung Kapasitas Maksimal</p>
                         <p className="step-formula">
-                          {formatRupiah(gajiBersih)} × {persenRpc}%
+                          {formatRupiah(hasil.gajiBersih)} × {hasil.persenRpc}%
                         </p>
                         <p className="step-result">= {formatRupiah(hasil.kapasitasMaksimal)}</p>
                       </div>
@@ -182,7 +171,7 @@ function App() {
                       <div className="step-body">
                         <p className="step-title">Kurangi Cicilan Berjalan</p>
                         <p className="step-formula">
-                          {formatRupiah(hasil.kapasitasMaksimal)} − {formatRupiah(cicilanBerjalan)}
+                          {formatRupiah(hasil.kapasitasMaksimal)} − {formatRupiah(hasil.cicilanBerjalan)}
                         </p>
                         <p className="step-result">= {formatRupiah(hasil.batasCicilanKpr)}</p>
                       </div>
@@ -202,89 +191,7 @@ function App() {
             </div>
           </div>
         </section>
-
-        <section id="tentang" className="about-section">
-          <div className="container about-grid">
-            <div>
-              <span className="eyebrow">Apa itu RPC?</span>
-              <h2 className="section-title">Rasio Pembiayaan Cicilan (RPC) yang aman.</h2>
-              <p className="section-sub">
-                RPC adalah persentase total cicilan bulanan (KPR + lainnya) terhadap pendapatan bersih. Bank
-                dan OJK merekomendasikan angka di bawah 50% agar kamu tetap memiliki buffer untuk
-                kebutuhan lain serta menghindari kredit macet.
-              </p>
-            </div>
-            <div className="about-cards">
-              <div className="mini-card">
-                <div className="mini-icon icon-green">✓</div>
-                <h4>Risiko Rendah</h4>
-                <p>Cicilan di bawah 30% THP – ideal untuk keluarga muda.</p>
-              </div>
-              <div className="mini-card">
-                <div className="mini-icon icon-blue">◉</div>
-                <h4>Standar Bank</h4>
-                <p>Rentang 40%–50% adalah ambang batas yang umum diterima.</p>
-              </div>
-              <div className="mini-card">
-                <div className="mini-icon icon-orange">!</div>
-                <h4>Perlu Hati-hati</h4>
-                <p>Di atas 50% berisiko; pertimbangkan menunda pembelian.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="faq" className="faq-section">
-          <div className="container">
-            <div className="faq-head">
-              <span className="eyebrow">FAQ</span>
-              <h2 className="section-title">Pertanyaan yang sering diajukan.</h2>
-            </div>
-            <div className="faq-list">
-              <details className="faq-item">
-                <summary>Apakah hasil kalkulator ini sama dengan simulasi bank?</summary>
-                <p>
-                  Angka yang dihasilkan mengikuti rumus standar RPC yang digunakan sebagian besar bank di Indonesia.
-                  Bank dapat memiliki suku bunga, tenor, dan kebijakan internal yang sedikit berbeda — gunakan
-                  hasil ini sebagai acuan awal sebelum mengajukan.
-                </p>
-              </details>
-              <details className="faq-item">
-                <summary>Cicilan apa saja yang dimasukkan ke "Cicilan Berjalan"?</summary>
-                <p>
-                  Semua kewajiban cicilan bulanan yang berjalan: KPR sebelumnya, KKB motor/mobil,
-                  kartu kredit (minimal 10% dari tagihan), pinjaman online, cicilan furniture, dan
-                  cicilan resmi lainnya yang tercatat di SLIK OJK.
-                </p>
-              </details>
-              <details className="faq-item">
-                <summary>Berapa persen RPC yang disarankan OJK?</summary>
-                <p>
-                  OJK dan bank umumnya menyarankan total cicilan tidak melebihi 50% dari gaji bersih.
-                  Untuk profil risiko lebih aman, banyak perencana keuangan menyarankan di bawah 40%.
-                </p>
-              </details>
-              <details className="faq-item">
-                <summary>Gaji saya termasuk pasangan? Bisa digabungkan?</summary>
-                <p>
-                  Bisa. Jika mengajukan KPR joint income, masukkan total gabungan gaji bersih kamu dan pasangan
-                  pada kolom "Gaji Bersih" agar kapasitas pembiayaan menjadi lebih akurat.
-                </p>
-              </details>
-            </div>
-          </div>
-        </section>
       </main>
-
-      <footer className="footer">
-        <div className="container footer-inner">
-          <div className="brand">
-            <span className="brand-mark">◐</span>
-            <span className="brand-text">KPR<span className="brand-accent">Cerdas</span></span>
-          </div>
-          <p className="copyright">© 2026 KPRCerdas. Untuk simulasi, bukan saran finansial resmi.</p>
-        </div>
-      </footer>
     </div>
   )
 }
