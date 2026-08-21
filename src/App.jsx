@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useLayoutEffect } from 'react'
 
 const formatRupiah = (angka) => {
   if (isNaN(angka) || angka === null || angka === '') return 'Rp 0'
@@ -8,6 +8,34 @@ const formatRupiah = (angka) => {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(angka)
+}
+
+const formatAngka = (angka) => {
+  if (angka === null || angka === undefined || isNaN(angka) || angka === 0) return ''
+  return Number(angka).toLocaleString('id-ID')
+}
+
+const parseAngka = (formatted) => {
+  const hanyaDigit = String(formatted).replace(/[^0-9]/g, '')
+  return hanyaDigit === '' ? 0 : parseInt(hanyaDigit, 10)
+}
+
+const hitungDigitDiDepan = (str, posisi) => {
+  let n = 0
+  const batas = Math.min(posisi, str.length)
+  for (let i = 0; i < batas; i++) if (/[0-9]/.test(str[i])) n++
+  return n
+}
+
+const cariPosisiUntukDigit = (str, targetDigit) => {
+  let n = 0
+  for (let i = 0; i < str.length; i++) {
+    if (/[0-9]/.test(str[i])) {
+      if (n === targetDigit) return i
+      n++
+    }
+  }
+  return str.length
 }
 
 function hitungRpc(gaji, persen, cicilan) {
@@ -21,6 +49,74 @@ function hitungRpc(gaji, persen, cicilan) {
     batasCicilanKpr: batasCicilanKpr > 0 ? batasCicilanKpr : 0,
     tidakCukup: batasCicilanKpr <= 0,
   }
+}
+
+function NumberField({ label, value, onChange, prefix, suffix, hint }) {
+  const inputRef = useRef(null)
+  const cursorRestoreRef = useRef(null)
+
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    const info = cursorRestoreRef.current
+    cursorRestoreRef.current = null
+
+    if (document.activeElement === el && info !== null) {
+      const teksSekarang = el.value
+      const posisiBaru = cariPosisiUntukDigit(teksSekarang, info)
+      el.setSelectionRange(posisiBaru, posisiBaru)
+    } else if (document.activeElement !== el) {
+      const len = el.value.length
+      el.setSelectionRange(len, len)
+    }
+  }, [value])
+
+  const handleChange = (e) => {
+    const el = e.target
+    const teksSebelum = el.value
+    const posisiAwal = el.selectionStart
+    const digitDiDepan = hitungDigitDiDepan(teksSebelum, posisiAwal)
+
+    const angkaBaru = parseAngka(teksSebelum)
+    cursorRestoreRef.current = digitDiDepan
+    onChange(angkaBaru)
+  }
+
+  const handleKeyUp = (e) => {
+    const el = e.currentTarget
+    if (document.activeElement !== el) return
+    if (cursorRestoreRef.current !== null) return
+    const teks = el.value
+    const pos = el.selectionStart
+    const digitDiDepan = hitungDigitDiDepan(teks, pos)
+    const posisiBenar = cariPosisiUntukDigit(teks, digitDiDepan)
+    if (posisiBenar !== pos) el.setSelectionRange(posisiBenar, posisiBenar)
+  }
+
+  const nilaiTampil = formatAngka(value)
+
+  return (
+    <div className="field">
+      <label className="field-label">{label}</label>
+      <div className="field-control">
+        {prefix && <span className="field-prefix">{prefix}</span>}
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          spellCheck={false}
+          className="field-input"
+          value={nilaiTampil}
+          onChange={handleChange}
+          onKeyUp={handleKeyUp}
+          onMouseUp={handleKeyUp}
+        />
+        {suffix && <span className="field-suffix">{suffix}</span>}
+      </div>
+      {hint && <p className="field-hint">{hint}</p>}
+    </div>
+  )
 }
 
 function App() {
@@ -40,37 +136,6 @@ function App() {
       })
     }, 80)
   }
-
-  const handleNumberChange = (e, setter) => {
-    const raw = e.target.value
-    if (raw === '') {
-      setter(0)
-      return
-    }
-    const hanyaDigit = raw.replace(/[^0-9]/g, '')
-    if (hanyaDigit === '') return
-    const angka = parseInt(hanyaDigit, 10)
-    if (!isNaN(angka)) setter(angka)
-  }
-
-  const NumberField = ({ label, value, onChange, prefix, suffix, hint }) => (
-    <div className="field">
-      <label className="field-label">{label}</label>
-      <div className="field-control">
-        {prefix && <span className="field-prefix">{prefix}</span>}
-        <input
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          className="field-input"
-          value={value === 0 ? '' : String(value)}
-          onChange={(e) => handleNumberChange(e, onChange)}
-        />
-        {suffix && <span className="field-suffix">{suffix}</span>}
-      </div>
-      {hint && <p className="field-hint">{hint}</p>}
-    </div>
-  )
 
   return (
     <div className="page">
