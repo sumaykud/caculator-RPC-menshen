@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 
 const formatRupiah = (angka) => {
   if (isNaN(angka) || angka === null || angka === '') return 'Rp 0'
@@ -8,6 +8,35 @@ const formatRupiah = (angka) => {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(angka)
+}
+
+const formatAngka = (angka) => {
+  if (angka === null || angka === undefined || isNaN(angka)) return ''
+  return angka.toLocaleString('id-ID')
+}
+
+const parseAngka = (formatted) => {
+  const hanyaDigit = String(formatted).replace(/[^0-9]/g, '')
+  return hanyaDigit === '' ? 0 : parseInt(hanyaDigit, 10)
+}
+
+const hitungDigitDiDepan = (str, posisi) => {
+  let count = 0
+  for (let i = 0; i < posisi && i < str.length; i++) {
+    if (/[0-9]/.test(str[i])) count++
+  }
+  return count
+}
+
+const cariPosisiBerdasarkanDigit = (str, targetDigit) => {
+  let count = 0
+  for (let i = 0; i < str.length; i++) {
+    if (/[0-9]/.test(str[i])) {
+      if (count === targetDigit) return i
+      count++
+    }
+  }
+  return str.length
 }
 
 function hitungRpc(gaji, persen, cicilan) {
@@ -41,30 +70,56 @@ function App() {
     }, 80)
   }
 
-  const handleNumberInput = (e, setter) => {
-    const value = e.target.value.replace(/[^0-9]/g, '')
-    setter(value === '' ? 0 : parseInt(value, 10))
-  }
+  const NumberField = ({ label, value, onChange, prefix, suffix, hint }) => {
+    const inputRef = useRef(null)
+    const nilaiTampil = formatAngka(value)
 
-  const NumberField = ({ label, value, onChange, prefix, suffix, hint }) => (
-    <div className="field">
-      <label className="field-label">
-        {label}
-      </label>
-      <div className="field-control">
-        {prefix && <span className="field-prefix">{prefix}</span>}
-        <input
-          type="text"
-          inputMode="numeric"
-          className="field-input"
-          value={value.toLocaleString('id-ID')}
-          onChange={(e) => handleNumberInput(e, onChange)}
-        />
-        {suffix && <span className="field-suffix">{suffix}</span>}
+    useEffect(() => {
+      const el = inputRef.current
+      if (el && document.activeElement !== el) {
+        el.value = nilaiTampil
+      }
+    }, [nilaiTampil])
+
+    const handleChange = (e) => {
+      const el = e.target
+      const before = el.value
+      const cursorAwal = el.selectionStart
+      const digitDiDepan = hitungDigitDiDepan(before, cursorAwal)
+
+      const angkaBaru = parseAngka(before)
+      onChange(angkaBaru)
+
+      requestAnimationFrame(() => {
+        const after = formatAngka(angkaBaru)
+        el.value = after
+        const posisiBaru = cariPosisiBerdasarkanDigit(after, digitDiDepan)
+        el.setSelectionRange(posisiBaru, posisiBaru)
+      })
+    }
+
+    return (
+      <div className="field">
+        <label className="field-label">
+          {label}
+        </label>
+        <div className="field-control">
+          {prefix && <span className="field-prefix">{prefix}</span>}
+          <input
+            ref={inputRef}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            className="field-input"
+            defaultValue={nilaiTampil}
+            onChange={handleChange}
+          />
+          {suffix && <span className="field-suffix">{suffix}</span>}
+        </div>
+        {hint && <p className="field-hint">{hint}</p>}
       </div>
-      {hint && <p className="field-hint">{hint}</p>}
-    </div>
-  )
+    )
+  }
 
   return (
     <div className="page">
